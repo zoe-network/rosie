@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=1920, initial-scale=1" />
+  <title>Rosie — Delivery</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@300;400;500;700;900&family=Red+Hat+Text:wght@300;400;500&family=Red+Hat+Mono&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 1920px; height: 1080px; overflow: hidden;
+      background: #151515; color: #FFFFFF;
+      font-family: "Red Hat Display", "Red Hat Text", sans-serif;
+    }
+    .slide {
+      width: 1920px; height: 1080px;
+      display: grid; grid-template-rows: 88px 1fr 88px;
+      background: #151515;
+    }
+    .topbar {
+      display: flex; align-items: center; padding: 0 80px;
+      border-bottom: 1px solid #2A2A2A;
+    }
+    .topbar img { height: 36px; width: auto; }
+    .bottombar {
+      display: flex; align-items: center; justify-content: flex-end;
+      padding: 0 80px; border-top: 1px solid #2A2A2A;
+    }
+    .bottombar-text {
+      font-family: "Red Hat Text", sans-serif; font-size: 16px;
+      font-weight: 400; color: #555555; letter-spacing: 0.06em;
+    }
+
+    .content {
+      display: flex; flex-direction: column; justify-content: center;
+      padding: 0 160px; gap: 56px;
+    }
+
+    .eyebrow {
+      font-family: "Red Hat Text", sans-serif; font-size: 20px;
+      font-weight: 400; color: #EE0000; letter-spacing: 0.18em;
+      text-transform: uppercase;
+    }
+
+    .headline {
+      font-family: "Red Hat Display", sans-serif; font-size: 48px;
+      font-weight: 700; color: #FFFFFF; line-height: 1.15;
+    }
+    .headline em { font-style: normal; color: #EE0000; }
+
+    .paths {
+      display: flex; gap: 40px;
+    }
+
+    .path-card {
+      flex: 1; border: 1px solid #2A2A2A; border-radius: 12px;
+      padding: 40px 36px; background: #1A1A1A;
+      display: flex; flex-direction: column; gap: 20px;
+    }
+    .path-card.active {
+      border-color: #EE0000; background: #1E0000;
+    }
+
+    .path-label {
+      font-family: "Red Hat Text", sans-serif; font-size: 16px;
+      font-weight: 400; color: #EE0000; letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .path-name {
+      font-family: "Red Hat Display", sans-serif; font-size: 32px;
+      font-weight: 700; color: #FFFFFF; line-height: 1.2;
+    }
+
+    .path-cmd {
+      font-family: "Red Hat Mono", monospace; font-size: 16px;
+      color: #AAAAAA; background: #111111; border-radius: 8px;
+      padding: 16px 20px; line-height: 1.5;
+    }
+
+    .path-audience {
+      font-family: "Red Hat Text", sans-serif; font-size: 18px;
+      font-weight: 400; color: #888888; line-height: 1.4;
+    }
+
+    .unifier {
+      font-family: "Red Hat Text", sans-serif; font-size: 22px;
+      font-weight: 400; color: #AAAAAA; text-align: center;
+      margin-top: -16px;
+    }
+    .unifier strong {
+      color: #FFFFFF; font-weight: 500;
+    }
+  </style>
+</head>
+<body>
+  <div class="slide">
+    <div class="topbar">
+      <img src="https://jodonnel.github.io/ohc-demo-static/assets/logos/Logo-Red_Hat-A-Reverse-RGB.svg" alt="Red Hat" />
+    </div>
+
+    <div class="content">
+      <div class="eyebrow">Three Delivery Paths</div>
+      <div class="headline">One Containerfile. <em>Ship anywhere.</em></div>
+
+      <div class="paths">
+        <div class="path-card active">
+          <div class="path-label">Path 1</div>
+          <div class="path-name">WSL2 Tarball</div>
+          <div class="path-cmd">wsl --import Rosie C:\Rosie<br />rosie-latest.tar.gz</div>
+          <div class="path-audience">Windows developers</div>
+        </div>
+
+        <div class="path-card">
+          <div class="path-label">Path 2</div>
+          <div class="path-name">bootc ISO / Raw</div>
+          <div class="path-cmd">bootc-image-builder<br />--type iso --target rosie</div>
+          <div class="path-audience">Bare metal, edge, disconnected</div>
+        </div>
+
+        <div class="path-card">
+          <div class="path-label">Path 3</div>
+          <div class="path-name">Container Image</div>
+          <div class="path-cmd">podman run -d<br />ghcr.io/jodonnel/rosie</div>
+          <div class="path-audience">Anyone with Podman</div>
+        </div>
+      </div>
+
+      <div class="unifier"><strong>Same Containerfile</strong> builds all three.</div>
+    </div>
+
+    <div class="bottombar">
+      <span class="bottombar-text">RHEL 9 Image Mode &middot; bootc &middot; osbuild</span>
+    </div>
+  </div>
+</body>
+</html>

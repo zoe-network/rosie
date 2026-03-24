@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mixture of Models: A Sovereign AI Architecture for Personal Agents</title>
+<style>
+  body { font-family: "Red Hat Text", "Segoe UI", system-ui, sans-serif; max-width: 900px; margin: 40px auto; padding: 0 24px; color: #1a1a1a; line-height: 1.7; background: #fafafa; }
+  h1 { font-size: 2em; border-bottom: 3px solid #e00; padding-bottom: 12px; margin-top: 0; }
+  h2 { color: #c00; margin-top: 2em; border-bottom: 1px solid #ddd; padding-bottom: 6px; }
+  h3 { color: #333; margin-top: 1.5em; }
+  table { border-collapse: collapse; width: 100%; margin: 1em 0; font-size: 0.95em; }
+  th { background: #2a2a2a; color: white; text-align: left; padding: 10px 14px; }
+  td { border: 1px solid #ddd; padding: 8px 14px; }
+  tr:nth-child(even) { background: #f5f5f5; }
+  code { background: #f0f0f0; padding: 2px 6px; border-radius: 3px; font-size: 0.9em; }
+  pre { background: #1e1e1e; color: #d4d4d4; padding: 16px 20px; border-radius: 6px; overflow-x: auto; font-size: 0.85em; line-height: 1.5; }
+  pre code { background: none; padding: 0; color: inherit; }
+  strong { color: #111; } blockquote { border-left: 4px solid #e00; margin: 1em 0; padding: 8px 16px; background: #fff5f5; }
+  ul, ol { padding-left: 24px; } li { margin-bottom: 4px; }
+  hr { border: none; border-top: 2px solid #e00; margin: 2em 0; }
+</style></head><body><h1>Mixture of Models: A Sovereign AI Architecture for Personal Agents</h1>
+<p><strong>Author:</strong> Jim O'Donnell
+<strong>With:</strong> Zoe
+<strong>Date:</strong> 2026-03-24
+<strong>Status:</strong> Technical Brief — Draft 2</p>
+<h2>Abstract</h2>
+<p>Personal AI assistants today force a false choice: cloud-hosted models that are capable but expensive, privacy-invasive, and unavailable offline — or local models that are private and free but limited. The Mixture of Models (MoM) architecture eliminates this tradeoff. A sub-1B local language model serves as the permanent human interface and task router, dispatching work to a committee of local and cloud-hosted models selected by task type, sensitivity, and availability. The architecture degrades gracefully — fully functional offline, progressively more capable as network and API keys become available. The reference implementation is Zoe, an Apache 2.0 personal AI agent distributed as a sub-3GB appliance image.</p>
+<h2>1. The Problem</h2>
+<h3>1.1 Cloud-Only is Fragile and Expensive</h3>
+<p>A user running Claude, GPT, or Gemini as their primary AI assistant faces:</p>
+<ul>
+<li><strong>Cost accumulation.</strong> Token-priced APIs scale with usage. A power user running multi-step agent workflows can spend $50–200/month on a single provider.</li>
+<li><strong>Privacy exposure.</strong> Every prompt, every file read, every calendar entry transits a third-party data plane. For users handling regulated-industry data (healthcare, finance, defense, critical infrastructure), this is a compliance risk. For everyone else, it's a trust bet.</li>
+<li><strong>Availability dependency.</strong> No network, no assistant. No API key, no assistant. Rate-limited, degraded assistant. Provider outage, no assistant.</li>
+<li><strong>Vendor lock-in.</strong> Context, memory, and conversation history accumulate inside a single provider's platform. Switching costs grow over time.</li>
+</ul>
+<h3>1.2 Local-Only is Capable but Lonely</h3>
+<p>A user running Ollama with a local model avoids all of the above but gains:</p>
+<ul>
+<li><strong>Capability ceiling.</strong> A 2B parameter model on consumer hardware cannot match a 200B+ cloud model on complex reasoning, code generation, or multi-document synthesis.</li>
+<li><strong>No specialization.</strong> One model handles everything — embeddings, generation, classification, review. Each task gets a generalist instead of the right tool.</li>
+<li><strong>No collaboration.</strong> The model has no mechanism to say "I don't know, but I know who does."</li>
+</ul>
+<h3>1.3 The Missing Layer</h3>
+<p>What's needed is not a better model. It's a <strong>routing layer</strong> that:</p>
+<ol>
+<li>Presents a single conversational interface to the human</li>
+<li>Classifies each request by task type, complexity, and sensitivity</li>
+<li>Dispatches to the most appropriate available model</li>
+<li>Synthesizes results back into a coherent response</li>
+<li>Works with zero cloud access and improves with more</li>
+</ol>
+<p>This is the Mixture of Models architecture.</p>
+<h2>2. Architecture</h2>
+<h3>2.1 The Four Tiers</h3>
+<div style="margin: 2em 0; text-align: center;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 580" font-family="Red Hat Text, Segoe UI, system-ui, sans-serif">
+  <!-- Human Interface Tier -->
+  <rect x="180" y="20" width="460" height="100" rx="12" fill="#2a2a2a" stroke="#ee0000" stroke-width="2"/>
+  <text x="410" y="48" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="bold">HUMAN INTERFACE</text>
+  <text x="410" y="72" text-anchor="middle" fill="#cccccc" font-size="13">Granite 1B · local · always-on</text>
+  <text x="410" y="92" text-anchor="middle" fill="#999999" font-size="11">OpenClaw agent loop · intent classification · routing</text>
+
+  <!-- Connectors from router -->
+  <line x1="230" y1="120" x2="140" y2="175" stroke="#ee0000" stroke-width="2" stroke-dasharray="6,3"/>
+  <line x1="410" y1="120" x2="410" y2="175" stroke="#ee0000" stroke-width="2" stroke-dasharray="6,3"/>
+  <line x1="590" y1="120" x2="680" y2="175" stroke="#ee0000" stroke-width="2" stroke-dasharray="6,3"/>
+  <text x="410" y="155" text-anchor="middle" fill="#666666" font-size="10" font-style="italic">classifies + dispatches</text>
+
+  <!-- Local Tier -->
+  <rect x="20" y="175" width="240" height="210" rx="12" fill="#f0f7f0" stroke="#4a9e4a" stroke-width="2"/>
+  <text x="140" y="200" text-anchor="middle" fill="#2a6e2a" font-size="13" font-weight="bold">LOCAL TIER</text>
+  <text x="140" y="218" text-anchor="middle" fill="#4a9e4a" font-size="10">always available · $0</text>
+
+  <circle cx="50" cy="250" r="4" fill="#4a9e4a"/>
+  <text x="62" y="255" fill="#333333" font-size="11">Ollama 8B — general</text>
+  <circle cx="50" cy="278" r="4" fill="#4a9e4a"/>
+  <text x="62" y="283" fill="#333333" font-size="11">Ollama 2B — fallback</text>
+  <circle cx="50" cy="306" r="4" fill="#4a9e4a"/>
+  <text x="62" y="311" fill="#333333" font-size="11">Nomic — embeddings</text>
+  <circle cx="50" cy="334" r="4" fill="#4a9e4a"/>
+  <text x="62" y="339" fill="#333333" font-size="11">Whisper — STT</text>
+
+  <!-- Tool Tier (MCP) -->
+  <rect x="290" y="175" width="240" height="210" rx="12" fill="#fdf6e3" stroke="#b58900" stroke-width="2"/>
+  <text x="410" y="200" text-anchor="middle" fill="#8a6d00" font-size="13" font-weight="bold">TOOL TIER</text>
+  <text x="410" y="218" text-anchor="middle" fill="#b58900" font-size="10">MCP servers · local · $0</text>
+
+  <circle cx="320" cy="250" r="4" fill="#b58900"/>
+  <text x="332" y="255" fill="#333333" font-size="11">Gmail — email</text>
+  <circle cx="320" cy="278" r="4" fill="#b58900"/>
+  <text x="332" y="283" fill="#333333" font-size="11">Calendar — schedule</text>
+  <circle cx="320" cy="306" r="4" fill="#b58900"/>
+  <text x="332" y="311" fill="#333333" font-size="11">Smartcar — vehicle</text>
+  <circle cx="320" cy="334" r="4" fill="#b58900"/>
+  <text x="332" y="339" fill="#333333" font-size="11">Lightspeed — CVEs</text>
+  <circle cx="320" cy="362" r="4" fill="#b58900"/>
+  <text x="332" y="367" fill="#333333" font-size="11">Filesystem — local ops</text>
+
+  <!-- Cloud Tier -->
+  <rect x="560" y="175" width="240" height="210" rx="12" fill="#f0f0fa" stroke="#5555cc" stroke-width="2"/>
+  <text x="680" y="200" text-anchor="middle" fill="#3333aa" font-size="13" font-weight="bold">CLOUD TIER</text>
+  <text x="680" y="218" text-anchor="middle" fill="#5555cc" font-size="10">when keys present · pay per use</text>
+
+  <circle cx="590" cy="250" r="4" fill="#5555cc"/>
+  <text x="602" y="255" fill="#333333" font-size="11">MaaS Granite — review</text>
+  <circle cx="590" cy="278" r="4" fill="#5555cc"/>
+  <text x="602" y="283" fill="#333333" font-size="11">MaaS Llama — volume</text>
+  <circle cx="590" cy="306" r="4" fill="#5555cc"/>
+  <text x="602" y="311" fill="#333333" font-size="11">Claude / GPT — code</text>
+  <circle cx="590" cy="334" r="4" fill="#5555cc"/>
+  <text x="602" y="339" fill="#333333" font-size="11">Nomic — embeddings</text>
+
+  <!-- State Layer -->
+  <rect x="180" y="415" width="460" height="55" rx="8" fill="#fff5ee" stroke="#cc8833" stroke-width="1.5"/>
+  <text x="410" y="440" text-anchor="middle" fill="#996622" font-size="12" font-weight="bold">STATE LAYER</text>
+  <text x="410" y="458" text-anchor="middle" fill="#aa8844" font-size="10">filesystem · portable · inspectable · sovereign</text>
+
+  <!-- State connectors -->
+  <line x1="140" y1="385" x2="230" y2="415" stroke="#cc8833" stroke-width="1" stroke-dasharray="4,3"/>
+  <line x1="410" y1="385" x2="410" y2="415" stroke="#cc8833" stroke-width="1" stroke-dasharray="4,3"/>
+  <line x1="680" y1="385" x2="590" y2="415" stroke="#cc8833" stroke-width="1" stroke-dasharray="4,3"/>
+</svg>
+</div>
+
+<p>The system is organized into four tiers:</p>
+<p><strong>Human Interface Tier.</strong> A sub-1B instruction-tuned model running locally. Always on, always free, always private. This is the only model the user interacts with directly. It classifies requests, selects backends, and presents results. OpenClaw provides the agent loop — the orchestration runtime that lets the router call tools, chain actions, and maintain conversational state without requiring a cloud-hosted agent framework.</p>
+<p><strong>Local Tier.</strong> Larger models running on the same device via Ollama or equivalent. Available without network access. Includes general-purpose models (2B–8B), embedding models, and speech-to-text. Performance depends on available hardware (GPU preferred, CPU viable).</p>
+<p><strong>Tool Tier.</strong> MCP (Model Context Protocol) servers running locally as lightweight processes. Each server exposes a set of tools — email, calendar, vehicle telemetry, filesystem operations, home automation, platform services — via a standard protocol. The router doesn't need to <em>understand</em> email to check email. It classifies the intent, calls the appropriate MCP server, and presents the result. MCP servers are typically 20–50MB resident each; a Raspberry Pi can comfortably run a half-dozen alongside the router and local models. On RHEL hosts, the tool tier extends to platform services: <code>insights-client</code> (Red Hat Lightspeed) data for CVE and compliance state, <code>subscription-manager</code> for entitlement status, and host health telemetry — surfaced through the same MCP interface.</p>
+<p><strong>Cloud Tier.</strong> Remote models accessed via OpenAI-compatible API endpoints. Includes corporate MaaS (Model-as-a-Service) endpoints behind an enterprise firewall, community MaaS endpoints, and commercial cloud APIs (Anthropic, OpenAI, Google). Available when network and API keys are present. Not required.</p>
+<h3>2.2 Design for Context-Switching</h3>
+<p>The architecture addresses a class of users underserved by current AI tooling: people who manage multiple concurrent workstreams, switch contexts frequently, and need ambient cognitive support rather than transactional Q&amp;A.</p>
+<p>For these users, the critical requirements are:</p>
+<ul>
+<li><strong>Context persistence</strong> across task switches, devices, and sessions</li>
+<li><strong>Zero-friction reentry</strong> — "where was I?" answered instantly, not reconstructed</li>
+<li><strong>Ambient availability</strong> — the assistant is there when the thought arrives, not after a login flow</li>
+<li><strong>Guilt-free usage</strong> — no meter running, no token anxiety, no cost-per-question calculation</li>
+</ul>
+<p>These are accessibility requirements that shape the architecture. A MoM agent that runs for free on a local machine, remembers what the user was doing, and imposes no cost barrier to engagement is not a luxury — it's adaptive technology. The best assistive tools don't look like assistive tools. They look like good design.</p>
+<h3>2.3 The Router Model</h3>
+<p>The router is a <strong>sub-1B instruction-tuned model</strong> running locally. In the reference implementation, this is IBM Granite 3.2 1B (Q4_K_M quantization, ~700MB).</p>
+<p>The router's job is narrow:</p>
+<ol>
+<li><strong>Intent classification.</strong> What kind of task is this? (code, review, draft, search, route, chat)</li>
+<li><strong>Complexity estimation.</strong> Can a small model handle this, or does it need a larger one?</li>
+<li><strong>Backend selection.</strong> Given the classifications and what's currently available, which model gets the job?</li>
+<li><strong>Response presentation.</strong> Format the backend's response for the human. Add provenance ("reviewed by Granite 4 Tiny via MaaS").</li>
+</ol>
+<p>The router does <strong>not</strong> need to:
+- Generate long-form content
+- Write or debug code
+- Perform multi-step reasoning
+- Remember conversation history (that's the state layer's job)</p>
+<p>This means the capability bar is low. A 1B model with good instruction-following is sufficient. If it's wrong about routing, the worst case is a suboptimal response — not a dangerous one. The router can also learn from explicit user overrides ("use Claude for this," "keep this local") to improve future routing decisions.</p>
+<p><strong>Limitation:</strong> A 1B router will occasionally misclassify tasks, particularly at boundary conditions (e.g., a drafting task that requires code). The cost of misrouting is latency and suboptimal quality, not data loss or security failure. Misroutes are self-correcting: the user overrides, the router logs the correction, and future routing improves.</p>
+<h3>2.4 The Backend Registry</h3>
+<p>Available backends are discovered, not configured. On startup, the router checks:</p>
+<ol>
+<li><strong>Local Ollama instance</strong> — <code>ollama list</code> returns available models and their sizes</li>
+<li><strong>MCP servers</strong> — running processes that expose tool capabilities (email, calendar, vehicle, platform services)</li>
+<li><strong>Platform services</strong> — <code>insights-client</code> (Red Hat Lightspeed), <code>subscription-manager</code>, host health data. Discovered automatically on RHEL hosts.</li>
+<li><strong>MaaS endpoints</strong> — any OpenAI-compatible endpoint URL + API key pair stored in <code>~/.config/zoe/backends/</code></li>
+<li><strong>Cloud API keys</strong> — standard environment variables or key files (<code>ANTHROPIC_API_KEY</code>, <code>OPENAI_API_KEY</code>, etc.)</li>
+</ol>
+<p>Each backend self-describes its capabilities:
+- Model name and size
+- Supported tasks (chat, embeddings, code, vision)
+- Cost tier (free/local, low-cost/MaaS, premium/cloud)
+- Latency profile (measured at discovery, updated periodically)
+- Privacy level (local, corporate, public cloud)</p>
+<p>The registry updates on each session start. If a backend becomes unavailable mid-session (network drops, rate limit hit), the router falls back to the next available option. No error — just graceful degradation.</p>
+<p>Adding a new backend is: drop a config file or set an environment variable. No code changes. No restart required beyond session re-initialization.</p>
+<h3>2.5 Routing Rules</h3>
+<p>Default routing (overridable by the user):</p>
+<table>
+<thead>
+<tr>
+<th>Task Type</th>
+<th>Sensitivity</th>
+<th>First Choice</th>
+<th>Fallback</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Chat / small talk</td>
+<td>Any</td>
+<td>Router (1B) handles directly</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Drafting (email, brief)</td>
+<td>Low</td>
+<td>MaaS mid-tier (8B)</td>
+<td>Local 8B</td>
+</tr>
+<tr>
+<td>Drafting</td>
+<td>High (PII, regulated)</td>
+<td>Local 8B</td>
+<td>Local 2B</td>
+</tr>
+<tr>
+<td>Tool use (email, calendar, vehicle)</td>
+<td>Any</td>
+<td>MCP server (local)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Platform health (CVEs, compliance)</td>
+<td>Corporate</td>
+<td>MCP server (Lightspeed)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Code generation</td>
+<td>Any</td>
+<td>Cloud premium (Claude, GPT)</td>
+<td>Local 8B</td>
+</tr>
+<tr>
+<td>Adversarial review</td>
+<td>Regulated industry</td>
+<td>MaaS Granite 4 Tiny</td>
+<td>Local 8B</td>
+</tr>
+<tr>
+<td>Bulk review / volume</td>
+<td>Low</td>
+<td>MaaS fast (Llama Scout)</td>
+<td>Local 2B</td>
+</tr>
+<tr>
+<td>Embeddings</td>
+<td>Any</td>
+<td>Local (Nomic)</td>
+<td>MaaS Nomic</td>
+</tr>
+<tr>
+<td>Document parsing</td>
+<td>Any</td>
+<td>MaaS Docling</td>
+<td>Local fallback TBD</td>
+</tr>
+<tr>
+<td>State lookup</td>
+<td>Any</td>
+<td>Router + local state files</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p>The user can override at any time. The router respects explicit directives and logs overrides for future routing improvement.</p>
+<p><strong>Latency characteristics:</strong> Routing adds one local inference call (~200ms on CPU for a 1B model). For tasks routed to local backends, total added latency is negligible. For tasks routed to cloud, the routing overhead is dwarfed by network round-trip time. The only scenario where routing latency matters is rapid-fire conversational exchanges — and these are handled directly by the router without dispatching.</p>
+<h3>2.6 The State Layer</h3>
+<p>The router model is stateless between sessions. Persistent context lives in the <strong>state layer</strong> — a filesystem-based memory system:</p>
+<ul>
+<li><strong>Conversation summaries</strong> — compressed context from prior sessions</li>
+<li><strong>User profile</strong> — preferences, role, domain expertise, communication style</li>
+<li><strong>Task state</strong> — in-progress work, pending items, project context</li>
+<li><strong>Backend history</strong> — which models were used, response quality, cost tracking</li>
+</ul>
+<p>The state layer is plain files (Markdown, YAML, JSON) in a known directory structure. Any model at any tier can read them. No database. No vector store required (though embeddings can index them for search).</p>
+<p>This means:
+- State survives model upgrades, backend changes, and provider switches
+- State is portable — <code>rsync</code> or <code>git push</code> to move it between devices
+- State is inspectable — the user can read, edit, or delete any memory
+- State is sovereign — it never leaves the device unless the user explicitly syncs it</p>
+<h3>2.7 The Privacy Gradient</h3>
+<p>Not all data is equal. The MoM architecture enforces a privacy gradient with three tiers:</p>
+<ol>
+<li><strong>Local-only data</strong> — calendar, contacts, health, finances, credentials, family details. Never leaves the device.</li>
+<li><strong>Corporate-tier data</strong> — work artifacts that can traverse a corporate MaaS endpoint (behind the firewall) but not public cloud.</li>
+<li><strong>Public-tier data</strong> — general knowledge questions, public code, open-source work. Can go anywhere.</li>
+</ol>
+<p><strong>How classification works:</strong> The privacy gradient is enforced through a combination of mechanisms, not solely by the router model:</p>
+<ul>
+<li><strong>Path-based rules.</strong> Data read from designated local-only directories (e.g., <code>~/.config/zoe/private/</code>) is automatically classified as local-only. No model inference required.</li>
+<li><strong>User-defined patterns.</strong> Regex or keyword rules for PII detection (SSN patterns, email addresses, named entities) configured in <code>~/.config/zoe/privacy.yml</code>.</li>
+<li><strong>Router classification.</strong> The 1B model provides a secondary classification for content not caught by rules. This is a best-effort layer, not the sole defense.</li>
+<li><strong>User override.</strong> The user can escalate any request ("keep this local") or declassify ("this is fine to send to cloud").</li>
+</ul>
+<p>This layered approach avoids placing the full burden of privacy classification on a small language model. The router's classification is a safety net, not the primary mechanism.</p>
+<h2>3. Economics</h2>
+<h3>3.1 Cost Profile</h3>
+<table>
+<thead>
+<tr>
+<th>Layer</th>
+<th>Monthly Cost</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Router (1B, local)</td>
+<td>$0</td>
+<td>CPU inference, ~5 tok/s, adequate for routing</td>
+</tr>
+<tr>
+<td>Local models (2B–8B)</td>
+<td>$0</td>
+<td>GPU inference on consumer hardware, ~30 tok/s</td>
+</tr>
+<tr>
+<td>MaaS (corporate or community)</td>
+<td>&lt; $1/month</td>
+<td>OpenAI-compatible endpoints, near-free for moderate use</td>
+</tr>
+<tr>
+<td>Cloud premium (Claude, GPT)</td>
+<td>$50–200/month</td>
+<td>Agent workflows, tool use, complex reasoning</td>
+</tr>
+</tbody>
+</table>
+<p>These figures are based on observed usage in the reference implementation over a 30-day period, not projections. MaaS spend was $0.04 against a $60/month budget allocation.</p>
+<h3>3.2 What MoM Replaces</h3>
+<p>Without MoM, every interaction goes through the most expensive layer. With MoM, the expensive layer handles only what it's uniquely good at: multi-step agent workflows with tool use.</p>
+<p>In practice, <strong>60–80% of interactions</strong> do not require a frontier model. Drafting, review, search, state lookup, and casual conversation are well within the capability of 8B-class models — local or MaaS. The tasks that require cloud premium — code editing with file manipulation, complex multi-step reasoning across large codebases, tool-augmented agent workflows — represent 20–30% of total interactions.</p>
+<p>The savings compound: fewer cloud tokens means lower cost, which means lower barrier to usage, which means the assistant gets used more, which means the state layer gets richer, which means routing gets better.</p>
+<h3>3.3 The Free Floor</h3>
+<p>A fully disconnected MoM instance with only local models costs <strong>$0/month</strong> to operate after hardware. A Raspberry Pi 5 (8GB, ~$80) can run the 1B router and a 2B general model. This is the Zoe target: a personal AI agent that costs less than a streaming subscription to own forever.</p>
+<h2>4. Graceful Degradation</h2>
+<p>The defining property of MoM is that <strong>removing any backend makes the system worse, but never broken.</strong></p>
+<table>
+<thead>
+<tr>
+<th>Scenario</th>
+<th>What's Lost</th>
+<th>What Still Works</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>No network</td>
+<td>Cloud models, MaaS</td>
+<td>Local inference, state, routing</td>
+</tr>
+<tr>
+<td>No API keys</td>
+<td>Cloud premium tier</td>
+<td>Local + MaaS (if on corporate network)</td>
+</tr>
+<tr>
+<td>No GPU</td>
+<td>Fast local inference</td>
+<td>CPU inference (slower but functional)</td>
+</tr>
+<tr>
+<td>No Ollama</td>
+<td>Local model variety</td>
+<td>Router handles simple tasks; cloud for complex</td>
+</tr>
+<tr>
+<td>Only router</td>
+<td>Specialized capabilities</td>
+<td>Basic chat, state lookup, task logging</td>
+</tr>
+<tr>
+<td>Multiple failures</td>
+<td>Compounds gracefully</td>
+<td>Whatever remains still functions</td>
+</tr>
+</tbody>
+</table>
+<p>This is not theoretical. It's the daily reality of a user who works from a home office (full stack available), drives to a customer site (mobile hotspot, degraded), presents in a conference room (offline), and flies home (airplane mode). The MoM architecture mirrors the connectivity gradient of real life.</p>
+<p><strong>What MoM does not do:</strong> It does not guarantee equivalent quality across all degradation states. A user running only the 1B router will get materially worse responses than a user with the full stack. The architecture is honest about this — it doesn't pretend local-only is as good as cloud-augmented. It guarantees <em>availability</em>, not <em>parity</em>.</p>
+<h2>5. Comparison to Existing Approaches</h2>
+<h3>5.1 OpenRouter / LiteLLM Proxy</h3>
+<p>These are <strong>model multiplexers</strong> — they route API calls to different providers based on cost, latency, or model preference. MoM differs in three ways:</p>
+<ol>
+<li><strong>Local-first.</strong> OpenRouter is cloud-only. MoM starts local and adds cloud.</li>
+<li><strong>Semantic routing.</strong> OpenRouter routes by model name or cost. MoM routes by task type and sensitivity.</li>
+<li><strong>Stateful.</strong> OpenRouter is stateless. MoM maintains persistent context across models and sessions.</li>
+</ol>
+<p>MoM can use LiteLLM as a backend — and does in the reference implementation. They are complementary, not competitive.</p>
+<h3>5.2 AutoGen / CrewAI / Multi-Agent Frameworks</h3>
+<p>These are <strong>agent orchestration</strong> frameworks — they coordinate multiple AI agents on complex tasks. MoM is not a multi-agent system. It's a <strong>model selection layer</strong> beneath a single agent persona. The human talks to one entity. That entity uses multiple models internally. The distinction matters: multi-agent systems multiply complexity; MoM hides it.</p>
+<h3>5.3 Apple Intelligence / Google Gemini On-Device</h3>
+<p>These are <strong>tiered inference</strong> systems — small model on device, large model in cloud. MoM shares the tiered approach and acknowledges that Apple and Google have strong privacy implementations within their ecosystems. The differences are:</p>
+<ol>
+<li><strong>Open.</strong> Apple and Google lock users to their model families. MoM works with any OpenAI-compatible endpoint — swap a backend without changing anything else.</li>
+<li><strong>User-controlled routing.</strong> Apple and Google decide what goes to cloud based on their policies. MoM lets the user (or their configured rules) decide.</li>
+<li><strong>Extensible.</strong> Adding a new backend to MoM is dropping a config file. Adding a new model to Apple Intelligence requires Apple to ship it.</li>
+<li><strong>Inspectable.</strong> MoM's routing decisions, state, and backend configurations are plain files the user can read, edit, and audit. Vendor implementations are opaque.</li>
+</ol>
+<p>The tradeoff is real: Apple and Google offer polish, integration depth, and zero-configuration convenience that an open architecture cannot match out of the box. MoM trades convenience for control.</p>
+<h2>6. Implementation Path</h2>
+<h3>Phase 1: Manual MoM (Current)</h3>
+<p>The architecture already operates — manually. Users route tasks to different tools and models by choosing which interface to open. The state layer exists as filesystem-based memory. MaaS integration is proven. The "routing" is the user's brain. This phase validates the architecture by living it.</p>
+<h3>Phase 2: Automated Router</h3>
+<ul>
+<li>Deploy Granite 1B locally via Ollama</li>
+<li>Build routing classifier (prompt-engineered on task taxonomy, fine-tuned on user override history)</li>
+<li>Backend discovery script (check Ollama, scan for API key files, probe MaaS endpoints)</li>
+<li>Single entry point: <code>zoe "your question here"</code> — router handles the rest</li>
+<li>OpenClaw as the orchestration runtime</li>
+<li>Privacy rules engine (<code>~/.config/zoe/privacy.yml</code>) for path-based and pattern-based classification</li>
+</ul>
+<h3>Phase 3: Appliance Distribution</h3>
+<ul>
+<li>Package as appliance image (WSL2 tarball, bootc ISO, container)</li>
+<li>Zero-config first run — router + local 2B, works immediately</li>
+<li>"Add a cloud backend" is: paste an API key, done</li>
+<li>Apache 2.0, always free</li>
+<li>Target: under 3GB installed, under 60 seconds to first response</li>
+</ul>
+<h3>Phase 4: Federated Routing (Aspirational)</h3>
+<ul>
+<li>Routing decisions improve over time based on user feedback</li>
+<li>Anonymized routing patterns shared across Zoe instances (opt-in)</li>
+<li>Community-maintained backend quality rankings</li>
+<li>No model weights shared — only routing metadata</li>
+</ul>
+<h2>7. Risks and Limitations</h2>
+<h3>7.1 Router Accuracy</h3>
+<p>A 1B model will misroute. The architecture treats this as a latency cost, not a safety risk — a misrouted task gets a slower or lower-quality response, never a data leak (privacy classification uses rules, not just the router). Over time, override logging improves routing without retraining.</p>
+<h3>7.2 Cloud Dependency in Practice</h3>
+<p>MoM is marketed as anti-dependency, but in practice, the most valuable tasks (code generation, complex reasoning, agent workflows) still require cloud models. A fully local MoM is functional but materially less capable. The architecture is honest about this: sovereignty is a spectrum, not a binary. The value is in <em>choosing</em> your dependency, not eliminating it.</p>
+<h3>7.3 State Layer Security</h3>
+<p>The filesystem-based state layer is inspectable and portable, but also vulnerable to local compromise. State files containing conversation history, user preferences, and task context are plaintext by default. Encryption at rest (e.g., <code>age</code> or LUKS) is recommended for sensitive deployments but not enforced by the architecture.</p>
+<h3>7.4 Model Quality Variance</h3>
+<p>Different models produce different quality outputs for the same task. A response reviewed by Granite 4 Tiny reads differently than one reviewed by Claude Opus. MoM surfaces provenance ("reviewed by...") so the user knows what produced the output, but quality variance across backends is inherent and unavoidable.</p>
+<h2>8. Conclusion</h2>
+<p>The AI landscape is consolidating around a few large providers. Users are building dependency on platforms they don't control, can't inspect, and can't afford long-term.</p>
+<p>MoM is a counter-architecture:</p>
+<ul>
+<li><strong>Your assistant should work without the internet.</strong> Cloud is an enhancement, not a requirement.</li>
+<li><strong>Your data should stay yours by default.</strong> Cloud access is opt-in, per-request, and auditable.</li>
+<li><strong>Your costs should trend toward zero.</strong> Local models are free. MaaS is near-free. Cloud premium is for when you actually need it.</li>
+<li><strong>Your assistant should survive any single provider dying.</strong> If Anthropic, OpenAI, or Google shuts down tomorrow, MoM keeps working. The router still routes. The local models still run. You lose a backend, not your assistant.</li>
+</ul>
+<p>This isn't anti-cloud. It's anti-dependency. The models are getting small enough and good enough that sovereignty is no longer a compromise — it's a viable architecture.</p>
+<hr />
+<p><em>Zoe is free. Always. Apache 2.0. The models serve the human, not the other way around.</em></p></body></html>
